@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- Cloud-Native: Console logging for containerized environments -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <!-- Structured JSON logging for CloudWatch and other log aggregation systems -->
+            <includeMdc>true</includeMdc>
+            <includeContext>true</includeContext>
+            <includeCallerData>false</includeCallerData>
+            <customFields>{"application":"mini-java-app","cloud":"aws"}</customFields>
+        </encoder>
+    </appender>
+
+    <!-- Cloud-Native: Root logger configured via environment variable -->
+    <root level="${LOGGING_LEVEL:-INFO}">
+        <appender-ref ref="CONSOLE" />
+    </root>
+
+    <!-- Cloud-Native: Application-specific loggers -->
+    <logger name="com.test" level="${LOGGING_LEVEL:-INFO}" />
+    <logger name="com.zaxxer.hikari" level="${LOGGING_LEVEL:-INFO}" />
+</configuration>

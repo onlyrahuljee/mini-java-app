@@ -1,95 +1,143 @@
 package com.test;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.UUID;
 
 /**
- * Database service with hardcoded connection details - intentional containerization blockers
+ * Cloud-Native Database Service with connection pooling and externalized configuration
  */
 public class DatabaseService {
-    
-    // BLOCKER: Hardcoded database connection details
-    private static final String DB_HOST = "localhost";
-    private static final String DB_PORT = "3306";
-    private static final String DB_NAME = "mini_app_db";
-    private static final String DB_URL = "jdbc:mysql://" + DB_HOST + ":" + DB_PORT + "/" + DB_NAME;
-    private static final String DB_USERNAME = "root";
-    private static final String DB_PASSWORD = "password123";
-    
-    // BLOCKER: Hardcoded cache server details
-    private static final String REDIS_HOST = "127.0.0.1";
-    private static final int REDIS_PORT = 6379;
-    
-    // BLOCKER: Hardcoded API endpoints
-    private static final String EXTERNAL_API_URL = "http://api.example.com:8080/v1";
-    private static final String PAYMENT_SERVICE_URL = "https://payment.internal.company.com/process";
-    
+
+    private static final Logger logger = LoggerFactory.getLogger(DatabaseService.class);
+
+    // Cloud-Native: Use environment variables for configuration
+    private static final String DB_URL = System.getenv().getOrDefault("DATABASE_URL", "jdbc:mysql://localhost:3306/mini_app_db");
+    private static final String DB_USERNAME = System.getenv("DATABASE_USERNAME");
+    private static final String DB_PASSWORD = System.getenv("DATABASE_PASSWORD");
+
+    // Cloud-Native: Redis configuration from environment variables
+    private static final String REDIS_HOST = System.getenv("REDIS_HOST");
+    private static final int REDIS_PORT = Integer.parseInt(System.getenv().getOrDefault("REDIS_PORT", "6379"));
+
+    // Cloud-Native: External API URLs from environment variables
+    private static final String EXTERNAL_API_URL = System.getenv("EXTERNAL_API_URL");
+    private static final String PAYMENT_SERVICE_URL = System.getenv("PAYMENT_SERVICE_URL");
+
+    // Cloud-Native: Use HikariCP connection pooling
+    private HikariDataSource dataSource;
     private Connection connection;
     
     public void connect() {
         try {
-            System.out.println("Connecting to database...");
-            
-            // BLOCKER: Hardcoded JDBC driver
-            Class.forName("com.mysql.cj.jdbc.Driver");
-            
-            // BLOCKER: Hardcoded connection string and credentials
-            connection = DriverManager.getConnection(DB_URL, DB_USERNAME, DB_PASSWORD);
-            
-            System.out.println("Connected to database: " + DB_URL);
-            System.out.println("Using username: " + DB_USERNAME);
-            
-            // BLOCKER: Hardcoded cache connection
+            // Add correlation ID for distributed tracing
+            MDC.put("correlationId", UUID.randomUUID().toString());
+
+            logger.info("Initializing database connection pool...");
+
+            // Cloud-Native: Use HikariCP connection pooling
+            HikariConfig config = new HikariConfig();
+            config.setJdbcUrl(DB_URL);
+            config.setUsername(DB_USERNAME);
+            config.setPassword(DB_PASSWORD);
+
+            // Cloud-Native: Connection pool settings with timeouts
+            config.setMaximumPoolSize(Integer.parseInt(System.getenv().getOrDefault("DATABASE_POOL_MAX_CONNECTIONS", "20")));
+            config.setConnectionTimeout(Long.parseLong(System.getenv().getOrDefault("DATABASE_CONNECTION_TIMEOUT", "30000")));
+            config.setIdleTimeout(Long.parseLong(System.getenv().getOrDefault("DATABASE_IDLE_TIMEOUT", "600000")));
+            config.setMaxLifetime(Long.parseLong(System.getenv().getOrDefault("DATABASE_MAX_LIFETIME", "1800000")));
+            config.setLeakDetectionThreshold(Long.parseLong(System.getenv().getOrDefault("DATABASE_LEAK_DETECTION_THRESHOLD", "60000")));
+
+            // Cloud-Native: Health check query
+            config.setConnectionTestQuery("SELECT 1");
+
+            dataSource = new HikariDataSource(config);
+            connection = dataSource.getConnection();
+
+            logger.info("Database connection pool initialized successfully. URL: {}", DB_URL);
+            logger.info("Connection pool max size: {}", config.getMaximumPoolSize());
+
+            // Cloud-Native: Cache connection
             connectToCache();
-            
-            // BLOCKER: Hardcoded external service URLs
+
+            // Cloud-Native: External service URLs
             initializeExternalServices();
-            
-        } catch (ClassNotFoundException e) {
-            System.err.println("Database driver not found: " + e.getMessage());
+
+            MDC.clear();
+
         } catch (SQLException e) {
-            System.err.println("Database connection failed: " + e.getMessage());
+            logger.error("Database connection failed", e);
+            MDC.clear();
+            throw new RuntimeException("Failed to initialize database connection", e);
         }
     }
     
     private void connectToCache() {
-        // BLOCKER: Hardcoded Redis connection details
-        System.out.println("Connecting to Redis cache at: " + REDIS_HOST + ":" + REDIS_PORT);
-        // Simulate cache connection
+        // Cloud-Native: Redis connection from environment variables
+        if (REDIS_HOST != null && !REDIS_HOST.isEmpty()) {
+            logger.info("Connecting to Redis cache at: {}:{}", REDIS_HOST, REDIS_PORT);
+            // Simulate cache connection - in real implementation, use Jedis or Lettuce
+        } else {
+            logger.warn("Redis host not configured. Skipping cache initialization.");
+        }
     }
-    
+
     private void initializeExternalServices() {
-        // BLOCKER: Hardcoded external service URLs
-        System.out.println("Initializing external API: " + EXTERNAL_API_URL);
-        System.out.println("Initializing payment service: " + PAYMENT_SERVICE_URL);
+        // Cloud-Native: External service URLs from environment variables
+        if (EXTERNAL_API_URL != null && !EXTERNAL_API_URL.isEmpty()) {
+            logger.info("Initializing external API: {}", EXTERNAL_API_URL);
+        } else {
+            logger.warn("External API URL not configured.");
+        }
+
+        if (PAYMENT_SERVICE_URL != null && !PAYMENT_SERVICE_URL.isEmpty()) {
+            logger.info("Initializing payment service: {}", PAYMENT_SERVICE_URL);
+        } else {
+            logger.warn("Payment service URL not configured.");
+        }
     }
     
     public void executeQuery(String sql) {
         try {
             if (connection != null && !connection.isClosed()) {
-                PreparedStatement stmt = connection.prepareStatement(sql);
-                // BLOCKER: Hardcoded query timeout
-                stmt.setQueryTimeout(30);
-                
-                System.out.println("Executing query: " + sql);
-                stmt.execute();
-                stmt.close();
+                // Cloud-Native: Use try-with-resources for proper resource management
+                try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+                    // Cloud-Native: Configurable query timeout from environment
+                    int queryTimeout = Integer.parseInt(System.getenv().getOrDefault("DATABASE_QUERY_TIMEOUT", "30"));
+                    stmt.setQueryTimeout(queryTimeout);
+
+                    logger.info("Executing query: {}", sql);
+                    stmt.execute();
+                    logger.info("Query executed successfully");
+                }
             }
         } catch (SQLException e) {
-            System.err.println("Query execution failed: " + e.getMessage());
+            logger.error("Query execution failed: {}", sql, e);
+            throw new RuntimeException("Failed to execute query", e);
         }
     }
-    
+
     public void disconnect() {
         try {
+            // Cloud-Native: Close connection and shutdown datasource
             if (connection != null && !connection.isClosed()) {
                 connection.close();
-                System.out.println("Database connection closed");
+                logger.info("Database connection closed");
+            }
+
+            if (dataSource != null && !dataSource.isClosed()) {
+                dataSource.close();
+                logger.info("Database connection pool closed");
             }
         } catch (SQLException e) {
-            System.err.println("Failed to close database connection: " + e.getMessage());
+            logger.error("Failed to close database connection", e);
         }
     }
 }
