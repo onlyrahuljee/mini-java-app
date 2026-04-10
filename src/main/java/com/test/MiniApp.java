@@ -10,37 +10,39 @@ import java.util.Properties;
  * Mini Java Application with intentional containerization blockers for testing
  */
 public class MiniApp {
-    
-    // BLOCKER: Hardcoded port number
-    private static final int SERVER_PORT = 8080;
-    
-    // BLOCKER: Hardcoded absolute file path
-    private static final String CONFIG_FILE_PATH = "/opt/app/config/app.properties";
-    private static final String LOG_FILE_PATH = "/var/log/mini-app.log";
-    
+
+    // Fixed: Use environment variable for port configuration
+    private static final int SERVER_PORT = Integer.parseInt(System.getenv().getOrDefault("SERVER_PORT", "8080"));
+
+    // Fixed: Use environment variable for config file path
+    private static final String CONFIG_FILE_PATH = System.getenv().getOrDefault("CONFIG_PATH", "/opt/app/config/app.properties");
+    // Fixed: Use environment variable for log directory
+    private static final String LOG_DIR = System.getenv().getOrDefault("LOG_DIR", "/var/log");
+    private static final String LOG_FILE_PATH = LOG_DIR + "/mini-app.log";
+
     public static void main(String[] args) {
         System.out.println("Starting Mini Java Application...");
-        
+
         MiniApp app = new MiniApp();
         app.initializeApplication();
         app.startServer();
     }
-    
+
     private void initializeApplication() {
         // BLOCKER: Reading from hardcoded absolute path
         loadConfiguration();
-        
+
         // BLOCKER: Writing to hardcoded absolute path
         initializeLogging();
-        
+
         // Initialize database connection with hardcoded values
         DatabaseService dbService = new DatabaseService();
         dbService.connect();
     }
-    
+
     private void loadConfiguration() {
         try {
-            // BLOCKER: Hardcoded absolute file path
+            // Fixed: Now uses environment variable for config path
             File configFile = new File(CONFIG_FILE_PATH);
             if (configFile.exists()) {
                 Properties props = new Properties();
@@ -53,37 +55,37 @@ public class MiniApp {
             System.err.println("Failed to load configuration: " + e.getMessage());
         }
     }
-    
+
     private void initializeLogging() {
         try {
-            // BLOCKER: Hardcoded absolute path for log file
-            File logDir = new File("/var/log");
+            // Fixed: Use environment variable for log directory
+            File logDir = new File(LOG_DIR);
             if (!logDir.exists()) {
                 logDir.mkdirs();
             }
-            
+
             File logFile = new File(LOG_FILE_PATH);
             if (!logFile.exists()) {
                 logFile.createNewFile();
             }
-            
+
             System.out.println("Logging initialized at: " + LOG_FILE_PATH);
         } catch (IOException e) {
             System.err.println("Failed to initialize logging: " + e.getMessage());
         }
     }
-    
+
     private void startServer() {
         try {
-            // BLOCKER: Hardcoded port number
+            // Fixed: Now uses environment variable for port
             ServerSocket serverSocket = new ServerSocket(SERVER_PORT);
             System.out.println("Server started on port: " + SERVER_PORT);
             System.out.println("Server ready to accept connections...");
-            
+
             // Simulate server running
             Thread.sleep(1000);
             serverSocket.close();
-            
+
         } catch (Exception e) {
             System.err.println("Failed to start server: " + e.getMessage());
         }
