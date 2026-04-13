@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  mini-java-app:
+    image: mini-java-app:latest
+    container_name: mini-java-app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      # Server Configuration
+      - SERVER_PORT=8080
+      - SERVER_HOST=0.0.0.0
+      - SERVER_CONTEXT_PATH=/mini-app
+      
+      # Database Configuration (externalized - connect to external DB)
+      - DB_HOST=${DB_HOST:-localhost}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_NAME=${DB_NAME:-mini_app_db}
+      - DB_USERNAME=${DB_USERNAME:-root}
+      - DB_PASSWORD=${DB_PASSWORD:-password123}
+      - DB_DRIVER=com.mysql.cj.jdbc.Driver
+      - DB_POOL_MAX_CONNECTIONS=20
+      - DB_POOL_TIMEOUT=5000
+      
+      # Redis Cache Configuration (externalized - connect to external Redis)
+      - REDIS_HOST=${REDIS_HOST:-localhost}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_DATABASE=0
+      
+      # External API Configuration
+      - EXTERNAL_API_URL=${EXTERNAL_API_URL:-http://api.example.com:8080/v1}
+      - EXTERNAL_API_TIMEOUT=30000
+      - EXTERNAL_API_KEY=${EXTERNAL_API_KEY:-}
+      
+      # Payment Service Configuration
+      - PAYMENT_SERVICE_URL=${PAYMENT_SERVICE_URL:-https://payment.internal.company.com/process}
+      - PAYMENT_SERVICE_USERNAME=${PAYMENT_SERVICE_USERNAME:-}
+      - PAYMENT_SERVICE_PASSWORD=${PAYMENT_SERVICE_PASSWORD:-}
+      
+      # Azure Blob Storage Configuration
+      - AZURE_STORAGE_CONNECTION_STRING=${AZURE_STORAGE_CONNECTION_STRING:-}
+      - CONFIG_BLOB_CONTAINER=app-config
+      - CONFIG_BLOB_NAME=app.properties
+      - UPLOAD_BLOB_CONTAINER=uploads
+      - TEMP_BLOB_CONTAINER=temp
+      
+      # Logging Configuration
+      - LOG_LEVEL=INFO
+      
+      # Security Configuration
+      - JWT_SECRET=${JWT_SECRET:-}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
+      
+      # Monitoring Configuration
+      - MONITORING_ENDPOINT=${MONITORING_ENDPOINT:-}
+      - MONITORING_USERNAME=${MONITORING_USERNAME:-}
+      - MONITORING_PASSWORD=${MONITORING_PASSWORD:-}
+      
+      # Messaging Configuration (externalized - connect to external RabbitMQ)
+      - RABBITMQ_HOST=${RABBITMQ_HOST:-localhost}
+      - RABBITMQ_PORT=${RABBITMQ_PORT:-5672}
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-}
+      
+      # Environment
+      - ENVIRONMENT=${ENVIRONMENT:-development}
+      - DEBUG_ENABLED=${DEBUG_ENABLED:-false}
+      
+      # JVM Options
+      - JAVA_OPTS=-Xmx512m -Xms256m -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0
+    
+    volumes:
+      - ./config:/app/config:ro
+    
+    networks:
+      - app-network
+    
+    restart: unless-stopped
+    
+    healthcheck:
+      test: ["CMD", "java", "-cp", "app.jar", "org.springframework.boot.loader.JarLauncher", "--health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  app-network:
+    driver: bridge
