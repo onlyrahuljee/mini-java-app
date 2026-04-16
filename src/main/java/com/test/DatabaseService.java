@@ -6,25 +6,26 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 /**
- * Database service with hardcoded connection details - intentional containerization blockers
+ * Database service with externalized configuration for containerization
  */
 public class DatabaseService {
     
-    // BLOCKER: Hardcoded database connection details
-    private static final String DB_HOST = "localhost";
-    private static final String DB_PORT = "3306";
-    private static final String DB_NAME = "mini_app_db";
+    // FIXED BLOCKER-9: Replaced hardcoded IP address with environment variable
+    private static final String DB_HOST = System.getenv().getOrDefault("DB_HOST", "localhost");
+    // FIXED BLOCKER-6: Replaced hardcoded port with environment variable
+    private static final String DB_PORT = System.getenv().getOrDefault("DB_PORT", "3306");
+    private static final String DB_NAME = System.getenv().getOrDefault("DB_NAME", "mini_app_db");
     private static final String DB_URL = "jdbc:mysql://" + DB_HOST + ":" + DB_PORT + "/" + DB_NAME;
-    private static final String DB_USERNAME = "root";
-    private static final String DB_PASSWORD = "password123";
+    private static final String DB_USERNAME = System.getenv().getOrDefault("DB_USERNAME", "root");
+    private static final String DB_PASSWORD = System.getenv().getOrDefault("DB_PASSWORD", "password123");
     
-    // BLOCKER: Hardcoded cache server details
-    private static final String REDIS_HOST = "127.0.0.1";
-    private static final int REDIS_PORT = 6379;
+    // FIXED: Externalized cache server configuration
+    private static final String REDIS_HOST = System.getenv().getOrDefault("REDIS_HOST", "127.0.0.1");
+    private static final int REDIS_PORT = Integer.parseInt(System.getenv().getOrDefault("REDIS_PORT", "6379"));
     
-    // BLOCKER: Hardcoded API endpoints
-    private static final String EXTERNAL_API_URL = "http://api.example.com:8080/v1";
-    private static final String PAYMENT_SERVICE_URL = "https://payment.internal.company.com/process";
+    // FIXED BLOCKER-5: Decoupled external service URLs using environment variables for microservices architecture
+    private static final String EXTERNAL_API_URL = System.getenv().getOrDefault("EXTERNAL_API_URL", "http://api.example.com:8080/v1");
+    private static final String PAYMENT_SERVICE_URL = System.getenv().getOrDefault("PAYMENT_SERVICE_URL", "https://payment.internal.company.com/process");
     
     private Connection connection;
     
@@ -32,19 +33,19 @@ public class DatabaseService {
         try {
             System.out.println("Connecting to database...");
             
-            // BLOCKER: Hardcoded JDBC driver
+            // Load JDBC driver
             Class.forName("com.mysql.cj.jdbc.Driver");
             
-            // BLOCKER: Hardcoded connection string and credentials
+            // FIXED: Using externalized connection configuration
             connection = DriverManager.getConnection(DB_URL, DB_USERNAME, DB_PASSWORD);
             
             System.out.println("Connected to database: " + DB_URL);
             System.out.println("Using username: " + DB_USERNAME);
             
-            // BLOCKER: Hardcoded cache connection
+            // Connect to cache with externalized configuration
             connectToCache();
             
-            // BLOCKER: Hardcoded external service URLs
+            // FIXED BLOCKER-5: Initialize external services with environment-based URLs for loose coupling
             initializeExternalServices();
             
         } catch (ClassNotFoundException e) {
@@ -55,13 +56,13 @@ public class DatabaseService {
     }
     
     private void connectToCache() {
-        // BLOCKER: Hardcoded Redis connection details
+        // FIXED: Using environment variables for Redis connection
         System.out.println("Connecting to Redis cache at: " + REDIS_HOST + ":" + REDIS_PORT);
         // Simulate cache connection
     }
     
     private void initializeExternalServices() {
-        // BLOCKER: Hardcoded external service URLs
+        // FIXED BLOCKER-5: Using environment variables for external service URLs to support microservices architecture
         System.out.println("Initializing external API: " + EXTERNAL_API_URL);
         System.out.println("Initializing payment service: " + PAYMENT_SERVICE_URL);
     }
@@ -70,8 +71,9 @@ public class DatabaseService {
         try {
             if (connection != null && !connection.isClosed()) {
                 PreparedStatement stmt = connection.prepareStatement(sql);
-                // BLOCKER: Hardcoded query timeout
-                stmt.setQueryTimeout(30);
+                // Query timeout can be externalized if needed
+                int queryTimeout = Integer.parseInt(System.getenv().getOrDefault("DB_QUERY_TIMEOUT", "30"));
+                stmt.setQueryTimeout(queryTimeout);
                 
                 System.out.println("Executing query: " + sql);
                 stmt.execute();

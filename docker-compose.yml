@@ -1,0 +1,100 @@
+version: '3.8'
+
+services:
+  mini-java-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mini-java-app:latest
+    container_name: mini-java-app
+    ports:
+      - "8080:8080"
+    environment:
+      # Server Configuration
+      - SERVER_PORT=8080
+      - SERVER_HOST=0.0.0.0
+      - SERVER_CONTEXT_PATH=/mini-app
+      
+      # Database Configuration (external service)
+      - DATABASE_URL=${DATABASE_URL:-jdbc:mysql://mysql-host:3306/mini_app_db}
+      - DB_USERNAME=${DB_USERNAME:-root}
+      - DB_PASSWORD=${DB_PASSWORD:-password123}
+      - DB_DRIVER=com.mysql.cj.jdbc.Driver
+      - DB_POOL_MAX_CONNECTIONS=20
+      - DB_POOL_TIMEOUT=5000
+      
+      # Redis Cache Configuration (external service)
+      - REDIS_HOST=${REDIS_HOST:-redis-host}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_DATABASE=0
+      
+      # External API Configuration
+      - EXTERNAL_API_URL=${EXTERNAL_API_URL:-http://api.example.com:8080/v1}
+      - EXTERNAL_API_TIMEOUT=30000
+      - EXTERNAL_API_KEY=${EXTERNAL_API_KEY:-}
+      
+      # Payment Service Configuration
+      - PAYMENT_SERVICE_URL=${PAYMENT_SERVICE_URL:-https://payment.internal.company.com/process}
+      - PAYMENT_SERVICE_USERNAME=${PAYMENT_SERVICE_USERNAME:-}
+      - PAYMENT_SERVICE_PASSWORD=${PAYMENT_SERVICE_PASSWORD:-}
+      
+      # AWS S3 Configuration
+      - CONFIG_S3_BUCKET=${CONFIG_S3_BUCKET:-app-config-bucket}
+      - CONFIG_S3_KEY=config/app.properties
+      - LOG_S3_BUCKET=${LOG_S3_BUCKET:-app-logs-bucket}
+      - LOG_S3_KEY=logs/mini-app.log
+      - TEMP_DIRECTORY=/tmp/mini-app
+      - UPLOAD_S3_BUCKET=${UPLOAD_S3_BUCKET:-app-uploads-bucket}
+      
+      # Security Configuration
+      - JWT_SECRET=${JWT_SECRET:-}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
+      
+      # Monitoring Configuration
+      - MONITORING_ENDPOINT=${MONITORING_ENDPOINT:-http://monitoring.internal.company.com:9090/metrics}
+      - MONITORING_USERNAME=${MONITORING_USERNAME:-}
+      - MONITORING_PASSWORD=${MONITORING_PASSWORD:-}
+      
+      # RabbitMQ Configuration (external service)
+      - RABBITMQ_HOST=${RABBITMQ_HOST:-rabbitmq.internal.company.com}
+      - RABBITMQ_PORT=${RABBITMQ_PORT:-5672}
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-}
+      
+      # Application Configuration
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+      - DEBUG_ENABLED=${DEBUG_ENABLED:-false}
+      - LOGGING_LEVEL=${LOGGING_LEVEL:-INFO}
+      
+      # AWS Configuration
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      
+      # JVM Options
+      - JAVA_OPTS=-Xmx512m -Xms256m -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0
+    
+    volumes:
+      - ./config:/app/config:ro
+      - app-temp:/tmp/mini-app
+    
+    networks:
+      - app-network
+    
+    restart: unless-stopped
+    
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  app-temp:
+    driver: local

@@ -1,0 +1,173 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mini-java-app
+  namespace: mini-java-app
+  labels:
+    app: mini-java-app
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mini-java-app
+  template:
+    metadata:
+      labels:
+        app: mini-java-app
+        version: v1
+    spec:
+      containers:
+      - name: mini-java-app
+        image: {{IMAGE_URI}}
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        env:
+        # Server Configuration
+        - name: SERVER_PORT
+          value: "8080"
+        - name: SERVER_HOST
+          value: "0.0.0.0"
+        - name: SERVER_CONTEXT_PATH
+          value: "/mini-app"
+        
+        # Database Configuration
+        - name: DATABASE_URL
+          value: "{{DATABASE_URL}}"
+        - name: DB_USERNAME
+          value: "{{DB_USERNAME}}"
+        - name: DB_PASSWORD
+          value: "{{DB_PASSWORD}}"
+        - name: DB_DRIVER
+          value: "com.mysql.cj.jdbc.Driver"
+        - name: DB_POOL_MAX_CONNECTIONS
+          value: "20"
+        - name: DB_POOL_TIMEOUT
+          value: "5000"
+        
+        # Redis Cache Configuration
+        - name: REDIS_HOST
+          value: "{{REDIS_HOST}}"
+        - name: REDIS_PORT
+          value: "{{REDIS_PORT}}"
+        - name: REDIS_PASSWORD
+          value: "{{REDIS_PASSWORD}}"
+        - name: REDIS_DATABASE
+          value: "0"
+        
+        # External API Configuration
+        - name: EXTERNAL_API_URL
+          value: "{{EXTERNAL_API_URL}}"
+        - name: EXTERNAL_API_TIMEOUT
+          value: "30000"
+        - name: EXTERNAL_API_KEY
+          value: "{{EXTERNAL_API_KEY}}"
+        
+        # Payment Service Configuration
+        - name: PAYMENT_SERVICE_URL
+          value: "{{PAYMENT_SERVICE_URL}}"
+        - name: PAYMENT_SERVICE_USERNAME
+          value: "{{PAYMENT_SERVICE_USERNAME}}"
+        - name: PAYMENT_SERVICE_PASSWORD
+          value: "{{PAYMENT_SERVICE_PASSWORD}}"
+        
+        # AWS S3 Configuration
+        - name: CONFIG_S3_BUCKET
+          value: "{{CONFIG_S3_BUCKET}}"
+        - name: CONFIG_S3_KEY
+          value: "config/app.properties"
+        - name: LOG_S3_BUCKET
+          value: "{{LOG_S3_BUCKET}}"
+        - name: LOG_S3_KEY
+          value: "logs/mini-app.log"
+        - name: TEMP_DIRECTORY
+          value: "/tmp/mini-app"
+        - name: UPLOAD_S3_BUCKET
+          value: "{{UPLOAD_S3_BUCKET}}"
+        
+        # Security Configuration
+        - name: JWT_SECRET
+          value: "{{JWT_SECRET}}"
+        - name: ADMIN_USERNAME
+          value: "{{ADMIN_USERNAME}}"
+        - name: ADMIN_PASSWORD
+          value: "{{ADMIN_PASSWORD}}"
+        - name: ENCRYPTION_KEY
+          value: "{{ENCRYPTION_KEY}}"
+        
+        # Monitoring Configuration
+        - name: MONITORING_ENDPOINT
+          value: "{{MONITORING_ENDPOINT}}"
+        - name: MONITORING_USERNAME
+          value: "{{MONITORING_USERNAME}}"
+        - name: MONITORING_PASSWORD
+          value: "{{MONITORING_PASSWORD}}"
+        
+        # RabbitMQ Configuration
+        - name: RABBITMQ_HOST
+          value: "{{RABBITMQ_HOST}}"
+        - name: RABBITMQ_PORT
+          value: "{{RABBITMQ_PORT}}"
+        - name: RABBITMQ_USERNAME
+          value: "{{RABBITMQ_USERNAME}}"
+        - name: RABBITMQ_PASSWORD
+          value: "{{RABBITMQ_PASSWORD}}"
+        
+        # Application Configuration
+        - name: ENVIRONMENT
+          value: "production"
+        - name: DEBUG_ENABLED
+          value: "false"
+        - name: LOGGING_LEVEL
+          value: "INFO"
+        
+        # AWS Configuration
+        - name: AWS_REGION
+          value: "{{AWS_REGION}}"
+        
+        # JVM Options
+        - name: JAVA_OPTS
+          value: "-Xmx512m -Xms256m -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+        
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "500m"
+            memory: "1Gi"
+        
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 3
+        
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 3
+        
+        volumeMounts:
+        - name: temp-storage
+          mountPath: /tmp/mini-app
+      
+      volumes:
+      - name: temp-storage
+        emptyDir: {}
+      
+      restartPolicy: Always
